@@ -16,6 +16,11 @@
       "name": "git",
       "source": "./git",
       "description": "/commit: raggruppa i file modificati per lavoro, un commit Conventional Commits (commitizen) per gruppo, push se c'è un remoto, riepilogo dei commit"
+    },
+    {
+      "name": "misure-vm",
+      "source": "./misure-vm",
+      "description": "Solo per la VM del kit postazione-agent: passa contesto e limiti del conto a statusline-postazione, per mio-contesto e consumo"
     }
   ]
 }

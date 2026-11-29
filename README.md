@@ -6,9 +6,17 @@ Mod e skill personali per Claude Code, raccolte nel marketplace `mods-locali`.
 - **clean-view**: vista calma che nasconde le righe dei tool e mostra sopra il prompt una checklist del piano; senza cornice, per lasciare più spazio agli step; con poco spazio (per esempio con molti agenti al lavoro) mostra solo titolo, avanzamento e step attivo.
 - **git**: `/commit` (anche `/git:commit`) raggruppa i file modificati per lavoro e fa un commit per gruppo in stile Conventional Commits (commitizen), seguendo la configurazione commitizen o commitlint, il `git log` e il `CLAUDE.md` del progetto. Mostra un'anteprima e aspetta l'ok, fa il push se c'è un remoto e ricapitola i commit in tabella. Argomenti liberi: `su <branch>`, `senza push`, `subito` (niente anteprima), `con lo stage` o `senza lo stage`, percorsi. Non usa mai `--force` né `--no-verify`; se il push è rifiutato e il working tree è pulito fa `git pull --rebase` e riprova.
 
+## Solo per la VM della postazione
+
+Questa mod non è per un computer qualsiasi: serve solo sulla VM montata col kit `postazione-agent`, che fornisce lo script a cui passa i dati. Altrove non fa niente, quindi non va installata.
+
+- **misure-vm**: a ogni misura della sessione passa a `~/bin/statusline-postazione` il contesto usato e i limiti del conto (5 ore e 7 giorni). Lo script li scrive per `mio-contesto` e per `consumo`, che così funzionano anche senza la statusline di Claude Code (al suo posto c'è barra-stato). Se una misura non riporta una finestra tiene l'ultimo valore, e lo scarta dopo il reset; se lo script manca o fallisce, la mod non fa niente.
+
+Sulla VM: `claude plugin install misure-vm@mods-locali`, e dopo un push `claude plugin update misure-vm@mods-locali`.
+
 ## Installazione
 
-Il repository è privato: sul computer dove installi serve un accesso a GitHub (git con le tue credenziali) che possa leggerlo.
+Le istruzioni qui sotto valgono per le mod di uso generale (barra-stato, clean-view, git).
 
 Al prompt di una sessione di Claude Code nel terminale:
 
