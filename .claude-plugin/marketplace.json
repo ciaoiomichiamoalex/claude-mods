@@ -20,7 +20,7 @@
     {
       "name": "misure-vm",
       "source": "./misure-vm",
-      "description": "Solo per la VM del kit postazione-agent: passa contesto e limiti del conto a statusline-postazione, per mio-contesto e consumo"
+      "description": "Solo per la VM con Microduck: passa contesto e limiti del conto a microduck misura, per microduck contesto e microduck consumi"
     }
   ]
 }

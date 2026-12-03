@@ -8,9 +8,9 @@ Mod e skill personali per Claude Code, raccolte nel marketplace `mods-locali`.
 
 ## Solo per la VM della postazione
 
-Questa mod non è per un computer qualsiasi: serve solo sulla VM montata col kit `postazione-agent`, che fornisce lo script a cui passa i dati. Altrove non fa niente, quindi non va installata.
+Questa mod non è per un computer qualsiasi: serve solo sulla VM di Microduck, che fornisce il comando a cui passa i dati (`~/microduck/bin/microduck misura`). Altrove non fa niente, quindi non va installata.
 
-- **misure-vm**: a ogni misura della sessione passa a `~/bin/statusline-postazione` il contesto usato e i limiti del conto (5 ore e 7 giorni). Lo script li scrive per `mio-contesto` e per `consumo`, che così funzionano anche senza la statusline di Claude Code (al suo posto c'è barra-stato). Se una misura non riporta una finestra tiene l'ultimo valore, e lo scarta dopo il reset; se lo script manca o fallisce, la mod non fa niente.
+- **misure-vm**: a ogni misura della sessione passa a `~/microduck/bin/microduck misura` il contesto usato e i limiti del conto (5 ore e 7 giorni). Il comando li scrive per `microduck contesto` e per `microduck consumi`, che così funzionano anche senza la statusline di Claude Code (al suo posto c'è barra-stato). Se una misura non riporta una finestra tiene l'ultimo valore, e lo scarta dopo il reset; se lo script manca o fallisce, la mod non fa niente.
 
 Sulla VM: `claude plugin install misure-vm@mods-locali`, e dopo un push `claude plugin update misure-vm@mods-locali`.
 

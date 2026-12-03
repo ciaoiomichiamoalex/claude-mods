@@ -1,7 +1,7 @@
 import type { Register, SessionMeasureInput } from 'claude-code'
 
 // percorso da $HOME e non dal PATH: le sessioni partite prima del 27/11 (il custode) non hanno ~/bin nel PATH
-export const ARGV = ['/bin/sh', '-c', 'exec "$HOME/bin/statusline-postazione"'] as const
+export const ARGV = ['/bin/sh', '-c', 'exec "$HOME/microduck/bin/microduck" misura'] as const
 
 type Finestra = { used_percentage: number; resets_at?: string }
 export type Ultime = { five_hour?: Finestra; seven_day?: Finestra }
@@ -9,7 +9,7 @@ export type Ultime = { five_hour?: Finestra; seven_day?: Finestra }
 const scaduta = (f: Finestra | undefined, adesso: number): boolean =>
   f?.resets_at !== undefined && Date.parse(f.resets_at) < adesso
 
-// il JSON della statusline di Claude Code che statusline-postazione sa leggere; null se non c'è niente da passare
+// il JSON della statusline di Claude Code che `microduck misura` sa leggere; null se non c'è niente da passare
 export const misure = (sessionId: string, e: SessionMeasureInput, ultime: Ultime, adesso: number): { json: object | null; ultime: Ultime } => {
   // una finestra tenuta da una misura vecchia e già passata dal reset non vale più
   const nuove: Ultime = {

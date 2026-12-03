@@ -62,7 +62,7 @@ test('il hook passa il JSON allo script e la misura prosegue', async ($, on) => 
   expect(esito).toEqual({ changed: ['context', 'rateLimits'] })
   expect(lanci.length).toBe(1)
   expect(lanci[0]?.argv).toEqual(ARGV)
-  expect(ARGV).toEqual(['/bin/sh', '-c', 'exec "$HOME/bin/statusline-postazione"'])
+  expect(ARGV).toEqual(['/bin/sh', '-c', 'exec "$HOME/microduck/bin/microduck" misura'])
   expect(lanci[0]?.init?.timeoutMs).toBe(5000)
   expect(JSON.parse(lanci[0]?.init?.stdin ?? '')).toEqual(ATTESO)
 })

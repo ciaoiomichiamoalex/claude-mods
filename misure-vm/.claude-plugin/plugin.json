@@ -1,1 +1,1 @@
-{ "name": "misure-vm", "version": "0.1.1", "description": "Passa contesto e limiti del conto a statusline-postazione, per mio-contesto e consumo", "author": { "name": "Alex Occelli" } }
+{ "name": "misure-vm", "version": "0.1.2", "description": "Passa contesto e limiti del conto a microduck misura, per microduck contesto e microduck consumi", "author": { "name": "Alex Occelli" } }
