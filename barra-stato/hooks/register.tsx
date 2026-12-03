@@ -41,17 +41,19 @@ export const percentuale = (p: number | null): string => (p == null ? '—' : `$
 // shortcut: TTL fissa a 1 ora (abbonamento); con API key o in overage la cache dura 5 minuti, da leggere se l'API delle mod la espone
 const TTL_CACHE = 60 * 60_000
 
-// minuti di cache rimasti, per eccesso; null prima della prima richiesta
+// minuti di cache rimasti, per eccesso; null prima della prima richiesta e a cache scaduta, così la riga non la mostra
 export const cacheRimasta = (da: number | null, adesso: number): string | null => {
   if (da === null) return null
   const resto = da + TTL_CACHE - adesso
-  return resto > 0 ? `${Math.ceil(resto / 60_000)}m` : 'scaduta'
+  return resto > 0 ? `${Math.ceil(resto / 60_000)}m` : null
 }
 
-// da quanto i job sono al lavoro: "27m", oltre l'ora "1h05m"
+// da quanto i job sono al lavoro, a grandi linee e per difetto: "27m", poi solo le ore "1h", oltre il giorno "1d"
 export const durata = (da: number, adesso: number): string => {
   const minuti = Math.floor((adesso - da) / 60_000)
-  return minuti < 60 ? `${minuti}m` : `${Math.floor(minuti / 60)}h${String(minuti % 60).padStart(2, '0')}m`
+  if (minuti < 60) return `${minuti}m`
+  const ore = Math.floor(minuti / 60)
+  return ore < 24 ? `${ore}h` : `${Math.floor(ore / 24)}d`
 }
 
 // le finestre dell'abbonamento; quella che l'ultima risposta non riporta resta com'era
