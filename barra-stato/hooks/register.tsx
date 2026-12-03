@@ -56,31 +56,70 @@ export const durata = (da: number, adesso: number): string => {
   return ore < 24 ? `${ore}h` : `${Math.floor(ore / 24)}d`
 }
 
-type Pezzo = { testo: string; colore?: string; tenue?: boolean }
+export type Pezzo = { testo: string; colore?: string; tenue?: boolean; grassetto?: boolean }
 
-// con meno spazio la riga si compatta: prima 5h e 7d in "usg", poi contesto e limiti insieme senza etichette
-export type Forma = 'piena' | 'usg' | 'unita'
-const FORME: readonly Forma[] = ['piena', 'usg', 'unita']
+// con meno spazio la riga si compatta: 5h e 7d in "usg", poi contesto e limiti senza etichette, poi la forma corta
+// (modello senza versione, limiti separati da uno spazio, job nascosto quando è 0); se non basta ancora si taglia con "…"
+export type Forma = 'piena' | 'usg' | 'unita' | 'corta'
+const FORME: readonly Forma[] = ['piena', 'usg', 'unita', 'corta']
 
 // shortcut: riserva fissa per il modo dei permessi che il terminale scrive prima della riga ("⏵⏵ auto mode on · ") e per i margini; da sostituire con la larghezza vera della riga se l'API delle mod la espone
 export const RISERVA = 24
 
-// contesto, minuti di cache e limiti nella forma data
-export const pezziUso = (forma: Forma, contesto: number, cache: string | null, cinque: number | null, sette: number | null): Pezzo[] => {
+export type Riga = Pick<Stato, 'modello' | 'effort' | 'ultracode' | 'contesto' | 'cinqueOre' | 'settimana' | 'job'> & {
+  cache: string | null
+  durataJob: string | null
+  passo: number
+}
+
+// la riga intera nella forma data, un pezzo per colore
+export const pezziRiga = (forma: Forma, r: Riga): Pezzo[] => {
   const perc = (p: number | null): Pezzo => ({ testo: percentuale(p), colore: p === null ? undefined : coloreLivello(p) })
   const sep: Pezzo = { testo: ' | ', tenue: true }
   const trattino: Pezzo = { testo: ' - ', tenue: true }
-  const ctx = [perc(contesto), ...(cache ? [{ testo: ` (${cache})` }] : [])]
-  if (forma === 'unita') return [...ctx, trattino, perc(cinque), trattino, perc(sette)]
-  if (forma === 'usg') return [{ testo: 'ctx ' }, ...ctx, sep, { testo: 'usg ' }, perc(cinque), trattino, perc(sette)]
-  return [{ testo: 'ctx ' }, ...ctx, sep, { testo: '5h ' }, perc(cinque), sep, { testo: '7d ' }, perc(sette)]
+  const lettere = (testo: string, colore: (i: number) => string): Pezzo[] =>
+    [...testo].map((c, i) => ({ testo: c, colore: colore(i), grassetto: true }))
+
+  const nome = forma === 'corta' ? (r.modello.split(' ')[0] ?? r.modello) : r.modello
+  const modello = eFable(nome) ? lettere(nome, i => oro(i, r.passo, nome.length)) : [{ testo: nome }]
+  const effort = r.ultracode
+    ? [...lettere('ultracode', i => galassia(i, r.passo)), { testo: ` ${r.effort}`, tenue: true }]
+    : [{ testo: r.effort }]
+
+  const ctx = [perc(r.contesto), ...(r.cache ? [{ testo: ` (${r.cache})` }] : [])]
+  const cinque = perc(r.cinqueOre)
+  const sette = perc(r.settimana)
+  const uso =
+    forma === 'corta' ? [...ctx, { testo: ' ' }, cinque, { testo: ' ' }, sette]
+    : forma === 'unita' ? [...ctx, trattino, cinque, trattino, sette]
+    : forma === 'usg' ? [{ testo: 'ctx ' }, ...ctx, sep, { testo: 'usg ' }, cinque, trattino, sette]
+    : [{ testo: 'ctx ' }, ...ctx, sep, { testo: '5h ' }, cinque, sep, { testo: '7d ' }, sette]
+
+  const job = forma === 'corta' && r.job === 0 ? [] : [sep, { testo: `job ${r.job}${r.durataJob ? ` (${r.durataJob})` : ''}` }]
+  return [...modello, sep, ...effort, sep, ...uso, ...job]
 }
 
-// la forma più larga che sta nelle colonne, dati i caratteri del resto della riga; senza misura la piena
-export const scegliForma = (colonne: number | undefined, resto: number, uso: (f: Forma) => Pezzo[]): Forma =>
-  colonne === undefined
-    ? 'piena'
-    : (FORME.find(f => resto + uso(f).reduce((n, p) => n + p.testo.length, 0) + RISERVA <= colonne) ?? 'unita')
+const larghezza = (pezzi: readonly Pezzo[]): number => pezzi.reduce((n, p) => n + p.testo.length, 0)
+
+// i pezzi che stanno in "spazio" colonne, l'ultima occupata da "…"
+export const taglia = (pezzi: readonly Pezzo[], spazio: number): Pezzo[] => {
+  const tenuti: Pezzo[] = []
+  let resto = spazio - 1
+  for (const p of pezzi) {
+    if (resto <= 0) break
+    tenuti.push({ ...p, testo: p.testo.slice(0, resto) })
+    resto -= p.testo.length
+  }
+  return [...tenuti, { testo: '…', tenue: true }]
+}
+
+// la forma più larga che sta nelle colonne meno la riserva; se nemmeno la corta ci sta, la corta tagliata; senza misura la piena
+export const rigaPerColonne = (colonne: number | undefined, r: Riga): Pezzo[] => {
+  if (colonne === undefined) return pezziRiga('piena', r)
+  const spazio = Math.max(1, colonne - RISERVA)
+  const forma = FORME.find(f => larghezza(pezziRiga(f, r)) <= spazio)
+  return forma ? pezziRiga(forma, r) : taglia(pezziRiga('corta', r), spazio)
+}
 
 // le finestre dell'abbonamento; quella che l'ultima risposta non riporta resta com'era
 export const limiti = (finestre: readonly { kind: string; percentUsed: number }[]): Partial<Stato> => {
@@ -298,42 +337,19 @@ export const register: Register = on => {
     const adesso = await $.clock.now()
     const cache = cacheRimasta(s.cacheDa, adesso)
     const { Box, Text } = $.ui.resolve(e)
-    const sep = <Text dimColor> | </Text>
+    const durataJob = s.jobDa !== null ? durata(s.jobDa, adesso) : null
+    const pezzi = rigaPerColonne(e.viewport?.columns, { ...s, cache, durataJob, passo })
 
-    const lettere = (testo: string, colore: (i: number) => string) =>
-      [...testo].map((c, i) => (
-        <Text bold color={colore(i)}>
-          {c}
-        </Text>
-      ))
-
-    const modello = eFable(s.modello)
-      ? lettere(s.modello, i => oro(i, passo, s.modello.length))
-      : <Text>{s.modello}</Text>
-
-    const effort = s.ultracode
-      ? <Box flexDirection="row">{lettere('ultracode', i => galassia(i, passo))}<Text dimColor> {s.effort}</Text></Box>
-      : <Text>{s.effort}</Text>
-
-    const job = `job ${s.job}${s.jobDa !== null ? ` (${durata(s.jobDa, adesso)})` : ''}`
-    const uso = (f: Forma) => pezziUso(f, s.contesto, cache, s.cinqueOre, s.settimana)
-    // modello, effort e job con i tre separatori intorno all'uso
-    const resto = s.modello.length + (s.ultracode ? 'ultracode '.length : 0) + s.effort.length + job.length + 3 * 3
-    const forma = scegliForma(e.viewport?.columns, resto, uso)
-
+    // una riga sola: se la riserva non basta, il terminale taglia con "…" invece di andare a capo
     return (
       <Box flexDirection="row" flexShrink={1}>
-        {modello}
-        {sep}
-        {effort}
-        {sep}
-        {uso(forma).map(p => (
-          <Text color={p.colore} dimColor={p.tenue}>
-            {p.testo}
-          </Text>
-        ))}
-        {sep}
-        <Text>{job}</Text>
+        <Text wrap="truncate-end">
+          {pezzi.map(p => (
+            <Text color={p.colore} bold={p.grassetto} dimColor={p.tenue}>
+              {p.testo}
+            </Text>
+          ))}
+        </Text>
       </Box>
     )
   })

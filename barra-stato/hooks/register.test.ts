@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
+import type { Stato } from '../types'
 import { attivitaFinite, cacheRimasta, durata, RISERVA } from './register'
 
 const notifica = (id: string, stato: string) =>
@@ -37,7 +38,7 @@ test('da quanto i job sono al lavoro, per difetto: minuti, poi solo ore, poi sol
 
 const minuto = 60_000
 const adesso = 100 * 24 * 60 * minuto
-const stato = {
+const stato: Stato = {
   modello: 'Opus 5.5',
   effort: 'xhigh',
   ultracode: false,
@@ -57,21 +58,27 @@ const riga = (colonne: number) =>
     props: { isDraft: false, isWorking: false, hint: '' },
   }) as const
 
-// "Opus 5.5 | xhigh | " e " | job 2 (1d)" fanno 32 caratteri; l'uso ne fa 30 pieno, 28 con usg, 20 unito
-test('con meno colonne la riga unisce i limiti in usg, poi contesto e limiti senza etichette', async ($, on) => {
+// la riga intera fa 62 caratteri piena, 60 con usg, 52 unita, 44 corta; la riserva resta al modo dei permessi
+test('con meno colonne la riga si compatta forma dopo forma, poi si taglia con …', async ($, on) => {
+  let corrente = stato
   // l'atom dello stato ha lo shape "job-da": il valore salvato porta il suo tag
-  on('state.get', (_, e) => ({ value: { value: e.key === 'stato' ? { shape: 'job-da', value: stato } : 0, version: 1 } }))
+  on('state.get', (_, e) => ({ value: { value: e.key === 'stato' ? { shape: 'job-da', value: corrente } : 0, version: 1 } }))
   on('clock.now', () => ({ value: adesso }))
 
-  const testo = async (colonne: number) => {
-    const ui = await $.ui.mount(riga(colonne))
+  const testo = async (spazio: number) => {
+    const ui = await $.ui.mount(riga(spazio + RISERVA))
     const tutti = await ui.findAll({ type: 'Text' })
     await ui.unmount()
     return tutti.map(t => t.children.filter(c => typeof c === 'string').join('')).join('')
   }
 
-  expect(await testo(32 + 30 + RISERVA)).toBe('Opus 5.5 | xhigh | ctx 19% (53m) | 5h 5% | 7d 47% | job 2 (1d)')
-  expect(await testo(32 + 30 + RISERVA - 1)).toBe('Opus 5.5 | xhigh | ctx 19% (53m) | usg 5% - 47% | job 2 (1d)')
-  expect(await testo(32 + 28 + RISERVA - 1)).toBe('Opus 5.5 | xhigh | 19% (53m) - 5% - 47% | job 2 (1d)')
-  expect(await testo(40)).toBe('Opus 5.5 | xhigh | 19% (53m) - 5% - 47% | job 2 (1d)')
+  expect(await testo(62)).toBe('Opus 5.5 | xhigh | ctx 19% (53m) | 5h 5% | 7d 47% | job 2 (1d)')
+  expect(await testo(61)).toBe('Opus 5.5 | xhigh | ctx 19% (53m) | usg 5% - 47% | job 2 (1d)')
+  expect(await testo(59)).toBe('Opus 5.5 | xhigh | 19% (53m) - 5% - 47% | job 2 (1d)')
+  expect(await testo(51)).toBe('Opus | xhigh | 19% (53m) 5% 47% | job 2 (1d)')
+  expect(await testo(30)).toBe('Opus | xhigh | 19% (53m) 5% 4…')
+
+  // senza job la forma corta li nasconde, e ci sta in 31 colonne
+  corrente = { ...stato, job: 0, jobDa: null }
+  expect(await testo(31)).toBe('Opus | xhigh | 19% (53m) 5% 47%')
 })
