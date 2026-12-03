@@ -693,25 +693,6 @@ export function registerCleanView(on: On): void {
     return next({ ...e, props: { ...e.props, hint: '' } })
   })
 
-  on('ui.render', { component: 'SessionMode' }, async ($, e) => {
-    const { Box, Text, Button } = $.ui.resolve(e)
-    const isOn = await read($, enabled)
-    const others = e.props.modes.join(' & ')
-
-    return (
-      <Box flexDirection="row">
-        {others !== '' && <Text dimColor>{`${others} & `}</Text>}
-        <Button
-          key="toggle"
-          plain
-          dimColor
-          label={isOn ? '●' : '○'}
-          onPress={() => setEnabled($, !isOn)}
-        />
-      </Box>
-    )
-  })
-
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
 
