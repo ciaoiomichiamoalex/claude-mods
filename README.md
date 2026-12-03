@@ -2,7 +2,7 @@
 
 Mod e skill personali per Claude Code, raccolte nel marketplace `mods-locali`.
 
-- **barra-stato**: riga sotto l'input con modello, effort, contesto e minuti di cache rimasti (`ctx 14% (49m)`), limiti 5 ore e 7 giorni, e i job al lavoro (agenti, shell e monitor) con da quanto tempo sono attivi (`job 3 (27m)`).
+- **barra-stato**: riga sotto l'input con modello, effort, contesto e minuti di cache rimasti (`ctx 14% (49m)`), limiti 5 ore e 7 giorni, e i job al lavoro (agenti, shell e monitor) con da quanto tempo sono attivi (`job 3 (27m)`). Se il terminale si stringe unisce i limiti (`usg 5% - 48%`), poi contesto e limiti senza etichette (`13% (60m) - 5% - 48%`).
 - **clean-view**: vista calma che nasconde le righe dei tool e mostra sopra il prompt una checklist del piano; senza cornice, per lasciare più spazio agli step; con poco spazio (per esempio con molti agenti al lavoro) mostra solo titolo, avanzamento e step attivo.
 - **git**: `/commit` (anche `/git:commit`) raggruppa i file modificati per lavoro e fa un commit per gruppo in stile Conventional Commits (commitizen), seguendo la configurazione commitizen o commitlint, il `git log` e il `CLAUDE.md` del progetto. Mostra un'anteprima e aspetta l'ok, fa il push se c'è un remoto e ricapitola i commit in tabella. Argomenti liberi: `su <branch>`, `senza push`, `subito` (niente anteprima), `con lo stage` o `senza lo stage`, percorsi. Non usa mai `--force` né `--no-verify`; se il push è rifiutato e il working tree è pulito fa `git pull --rebase` e riprova.
 

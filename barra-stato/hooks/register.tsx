@@ -56,6 +56,32 @@ export const durata = (da: number, adesso: number): string => {
   return ore < 24 ? `${ore}h` : `${Math.floor(ore / 24)}d`
 }
 
+type Pezzo = { testo: string; colore?: string; tenue?: boolean }
+
+// con meno spazio la riga si compatta: prima 5h e 7d in "usg", poi contesto e limiti insieme senza etichette
+export type Forma = 'piena' | 'usg' | 'unita'
+const FORME: readonly Forma[] = ['piena', 'usg', 'unita']
+
+// shortcut: riserva fissa per il modo dei permessi che il terminale scrive prima della riga ("⏵⏵ auto mode on · ") e per i margini; da sostituire con la larghezza vera della riga se l'API delle mod la espone
+export const RISERVA = 24
+
+// contesto, minuti di cache e limiti nella forma data
+export const pezziUso = (forma: Forma, contesto: number, cache: string | null, cinque: number | null, sette: number | null): Pezzo[] => {
+  const perc = (p: number | null): Pezzo => ({ testo: percentuale(p), colore: p === null ? undefined : coloreLivello(p) })
+  const sep: Pezzo = { testo: ' | ', tenue: true }
+  const trattino: Pezzo = { testo: ' - ', tenue: true }
+  const ctx = [perc(contesto), ...(cache ? [{ testo: ` (${cache})` }] : [])]
+  if (forma === 'unita') return [...ctx, trattino, perc(cinque), trattino, perc(sette)]
+  if (forma === 'usg') return [{ testo: 'ctx ' }, ...ctx, sep, { testo: 'usg ' }, perc(cinque), trattino, perc(sette)]
+  return [{ testo: 'ctx ' }, ...ctx, sep, { testo: '5h ' }, perc(cinque), sep, { testo: '7d ' }, perc(sette)]
+}
+
+// la forma più larga che sta nelle colonne, dati i caratteri del resto della riga; senza misura la piena
+export const scegliForma = (colonne: number | undefined, resto: number, uso: (f: Forma) => Pezzo[]): Forma =>
+  colonne === undefined
+    ? 'piena'
+    : (FORME.find(f => resto + uso(f).reduce((n, p) => n + p.testo.length, 0) + RISERVA <= colonne) ?? 'unita')
+
 // le finestre dell'abbonamento; quella che l'ultima risposta non riporta resta com'era
 export const limiti = (finestre: readonly { kind: string; percentUsed: number }[]): Partial<Stato> => {
   const cinque = finestre.find(f => f.kind === 'five_hour')
@@ -289,12 +315,11 @@ export const register: Register = on => {
       ? <Box flexDirection="row">{lettere('ultracode', i => galassia(i, passo))}<Text dimColor> {s.effort}</Text></Box>
       : <Text>{s.effort}</Text>
 
-    const barra = (etichetta: string, valore: number | null) => (
-      <Box flexDirection="row">
-        <Text>{etichetta} </Text>
-        <Text color={valore === null ? undefined : coloreLivello(valore)}>{percentuale(valore)}</Text>
-      </Box>
-    )
+    const job = `job ${s.job}${s.jobDa !== null ? ` (${durata(s.jobDa, adesso)})` : ''}`
+    const uso = (f: Forma) => pezziUso(f, s.contesto, cache, s.cinqueOre, s.settimana)
+    // modello, effort e job con i tre separatori intorno all'uso
+    const resto = s.modello.length + (s.ultracode ? 'ultracode '.length : 0) + s.effort.length + job.length + 3 * 3
+    const forma = scegliForma(e.viewport?.columns, resto, uso)
 
     return (
       <Box flexDirection="row" flexShrink={1}>
@@ -302,14 +327,13 @@ export const register: Register = on => {
         {sep}
         {effort}
         {sep}
-        {barra('ctx', s.contesto)}
-        {cache && <Text> ({cache})</Text>}
+        {uso(forma).map(p => (
+          <Text color={p.colore} dimColor={p.tenue}>
+            {p.testo}
+          </Text>
+        ))}
         {sep}
-        {barra('5h', s.cinqueOre)}
-        {sep}
-        {barra('7d', s.settimana)}
-        {sep}
-        <Text>job {s.job}{s.jobDa !== null ? ` (${durata(s.jobDa, adesso)})` : ''}</Text>
+        <Text>{job}</Text>
       </Box>
     )
   })
