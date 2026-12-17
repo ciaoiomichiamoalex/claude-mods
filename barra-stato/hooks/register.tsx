@@ -210,6 +210,16 @@ async function contaJob($: EngineInterface) {
   })
 }
 
+// Gli avvisi di fine arrivano anche dentro un turno, senza passare da prompt.submit: a ogni turno si rileggono quelli della
+// conversazione, così un lavoro finito non resta contato.
+async function ripulisci($: EngineInterface) {
+  if (!inSottofondo.size) return
+  try {
+    for (const m of await $.session.messages()) for (const id of attivitaFinite(m.text ?? '')) inSottofondo.delete(id)
+  } catch {}
+  await contaJob($)
+}
+
 async function rileggiEffort($: EngineInterface) {
   const effort = effortSalvato((await $.settings.read()) as Impostazioni, idModello)
   if (effort) await aggiorna($, { effort })
@@ -248,6 +258,17 @@ export const register: Register = on => {
 
     return risultato
   })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) await ripulisci($)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('turn.complete', async ($, e, next) => {
+    const fatto = await next(e)
+    if (e.agentId === undefined) await ripulisci($)
+    return fatto
+  }).catch(($, e, next) => next(e))
 
   on('prompt.submit', async ($, e, next) => {
     if (/\bultracode\b/i.test(e.text)) await aggiorna($, { ultracode: true })
