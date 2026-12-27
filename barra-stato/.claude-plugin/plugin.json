@@ -1,7 +1,7 @@
 {
   "name": "barra-stato",
-  "version": "1.5.0",
-  "description": "Riga sotto l'input: modello, effort, contesto, limiti 5 ore e 7 giorni, scadenza cache, job al lavoro (agenti, shell, monitor)",
+  "version": "1.6.0",
+  "description": "Riga sotto l'input: modello, effort, contesto, limiti 5 ore e 7 giorni, scadenza cache, job al lavoro (agenti, shell, monitor); a destra data e ora",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Alex Occelli"

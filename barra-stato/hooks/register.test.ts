@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Stato } from '../types'
-import { attivitaFinite, cacheRimasta, durata, RISERVA } from './register'
+import { attivitaFinite, cacheRimasta, durata, RISERVA, STACCO } from './register'
 
 const notifica = (id: string, stato: string) =>
   `<task-notification>\n<task-id>${id}</task-id>\n<tool-use-id>toolu_01</tool-use-id>\n<output-file>C:\\tmp\\${id}.output</output-file>\n<status>${stato}</status>\n<summary>Background command "sleep 30" ${stato}</summary>\n</task-notification>`
@@ -81,4 +81,36 @@ test('con meno colonne la riga si compatta forma dopo forma, poi si taglia con �
   // senza job la forma corta li nasconde, e ci sta in 31 colonne
   corrente = { ...stato, job: 0, jobDa: null }
   expect(await testo(31)).toBe('Opus | xhigh | 19% (53m) 5% 47%')
+})
+
+// la riga piena fa 62 caratteri, data e ora 18, l'ora da sola 5
+test("nell'angolo destro data e ora, poi solo l'ora, poi niente", async ($, on) => {
+  const istante = new Date(2026, 11, 7, 9, 4).getTime()
+  const valore = { ...stato, cacheDa: istante - 7 * minuto, jobDa: istante - (37 * 60 + 11) * minuto }
+  on('state.get', (_, e) => ({ value: { value: e.key === 'stato' ? { shape: 'job-da', value: valore } : 0, version: 1 } }))
+  on('clock.now', () => ({ value: istante }))
+  // al posto del motore: le etichette come le unisce lui
+  on('ui.render', { component: 'SessionMode' }, ($, e) => $.ui.resolve(e).Text({ children: e.props.modes.join(' & ') }))
+
+  const testo = async (spazio: number, modes: string[] = []) => {
+    const ui = await $.ui.mount({
+      plugin: 'barra-stato',
+      component: 'SessionMode',
+      surface: 'terminal',
+      viewport: { columns: RISERVA + 62 + STACCO + spazio, rows: 40 },
+      props: { modes },
+    })
+    const tutti = await ui.findAll({ type: 'Text' })
+    await ui.unmount()
+    return tutti.map(t => t.children.filter(c => typeof c === 'string').join('')).join('')
+  }
+
+  expect(await testo(18)).toBe('07/12/2026 · 09:04')
+  expect(await testo(17)).toBe('09:04')
+  expect(await testo(5)).toBe('09:04')
+  expect(await testo(4)).toBe('')
+  // le etichette del terminale restano, e tolgono spazio all'orologio
+  expect(await testo(26, ['focus'])).toBe('focus & 07/12/2026 · 09:04')
+  expect(await testo(25, ['focus'])).toBe('focus & 09:04')
+  expect(await testo(12, ['focus'])).toBe('focus')
 })

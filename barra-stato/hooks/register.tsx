@@ -121,6 +121,22 @@ export const rigaPerColonne = (colonne: number | undefined, r: Riga): Pezzo[] =>
   return forma ? pezziRiga(forma, r) : taglia(pezziRiga('corta', r), spazio)
 }
 
+// colonne lasciate libere fra la riga e l'orologio: coprono anche il modo dei permessi più lungo della riserva ("bypass permissions on")
+export const STACCO = 8
+
+// data e ora nell'angolo destro, solo l'ora con meno spazio; niente se la riga piena non lascia posto o senza misura.
+// "altri" sono le etichette che il terminale mette già lì ("focus"), unite da " & "
+export const orologio = (colonne: number | undefined, r: Riga, altri: readonly string[], adesso: number): string | null => {
+  if (colonne === undefined) return null
+  const d = new Date(adesso)
+  const due = (n: number) => String(n).padStart(2, '0')
+  const ora = `${due(d.getHours())}:${due(d.getMinutes())}`
+  const data = `${due(d.getDate())}/${due(d.getMonth() + 1)}/${d.getFullYear()}`
+  const occupate = altri.reduce((n, m) => n + m.length + 3, 0)
+  const spazio = colonne - RISERVA - larghezza(pezziRiga('piena', r)) - STACCO - occupate
+  return [`${data} · ${ora}`, ora].find(t => t.length <= spazio) ?? null
+}
+
 // le finestre dell'abbonamento; quella che l'ultima risposta non riporta resta com'era
 export const limiti = (finestre: readonly { kind: string; percentUsed: number }[]): Partial<Stato> => {
   const cinque = finestre.find(f => f.kind === 'five_hour')
@@ -223,6 +239,16 @@ async function ripulisci($: EngineInterface) {
 async function rileggiEffort($: EngineInterface) {
   const effort = effortSalvato((await $.settings.read()) as Impostazioni, idModello)
   if (effort) await aggiorna($, { effort })
+}
+
+async function leggiRiga($: EngineInterface): Promise<{ riga: Riga; adesso: number }> {
+  const s = await read($, stato)
+  const passo = await read($, fase)
+  // il ridisegno ogni 300 ms di "fase" tiene aggiornati anche i minuti
+  const adesso = await $.clock.now()
+  const cache = cacheRimasta(s.cacheDa, adesso)
+  const durataJob = s.jobDa !== null ? durata(s.jobDa, adesso) : null
+  return { riga: { ...s, cache, durataJob, passo }, adesso }
 }
 
 export const register: Register = on => {
@@ -352,14 +378,9 @@ export const register: Register = on => {
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
 
-    const s = await read($, stato)
-    const passo = await read($, fase)
-    // il ridisegno ogni 300 ms di "fase" tiene aggiornati anche i minuti
-    const adesso = await $.clock.now()
-    const cache = cacheRimasta(s.cacheDa, adesso)
+    const { riga } = await leggiRiga($)
     const { Box, Text } = $.ui.resolve(e)
-    const durataJob = s.jobDa !== null ? durata(s.jobDa, adesso) : null
-    const pezzi = rigaPerColonne(e.viewport?.columns, { ...s, cache, durataJob, passo })
+    const pezzi = rigaPerColonne(e.viewport?.columns, riga)
 
     // una riga sola: se la riserva non basta, il terminale taglia con "…" invece di andare a capo
     return (
@@ -373,5 +394,12 @@ export const register: Register = on => {
         </Text>
       </Box>
     )
+  })
+
+  on('ui.render', { component: 'SessionMode', surface: 'terminal' }, async ($, e, next) => {
+    const { riga, adesso } = await leggiRiga($)
+    const { modes } = e.props
+    const testo = orologio(e.viewport?.columns, riga, modes, adesso)
+    return next(testo ? { ...e, props: { ...e.props, modes: [...modes, testo] } } : e)
   })
 }
