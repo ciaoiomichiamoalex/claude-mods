@@ -1,0 +1,6 @@
+{
+  "name": "codex-advisor",
+  "version": "1.0.0",
+  "description": "/codex-advisor: secondo parere di Codex (GPT) sulla conversazione in corso, in sola lettura, con modello ed effort configurabili",
+  "author": { "name": "Alex Occelli" }
+}
