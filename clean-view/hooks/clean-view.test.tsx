@@ -31,3 +31,24 @@ test('the band has no frame, and with little room keeps title, progress and the 
   expect(await tight.find({ type: 'Text', text: /Third step/ })).toBeUndefined()
   await tight.unmount()
 })
+
+test('a tool used before the plan runs, and the plan is asked for once per request', async ($, on) => {
+  const live: Record<string, unknown> = { ...state, checklist: startJob(EMPTY, 0) }
+  on('state.get', (_, e) => ({ value: { value: live[e.key], version: 1 } }))
+  on('state.set', (_, e) => {
+    live[e.key] = e.value
+    return { value: { isSet: true, version: 1 } }
+  })
+  on('clock.now', () => ({ value: 0 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('tool.call', () => ({ result: {} }))
+
+  const first = await $.tool.call({ tool: 'Bash', command: 'ls' })
+  expect(first.deny).toBeUndefined()
+  expect(JSON.stringify(first.context)).toContain('plan_steps')
+  expect((await $.tool.call({ tool: 'Bash', command: 'ls' })).context).toBeUndefined()
+
+  live.checklist = startJob(live.checklist as typeof EMPTY, 0)
+  await $.tool.call({ tool: 'mcp__clean-view__plan_steps', steps: ['First step'] })
+  expect((await $.tool.call({ tool: 'Bash', command: 'ls' })).context).toBeUndefined()
+})

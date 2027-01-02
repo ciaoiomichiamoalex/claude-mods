@@ -6,7 +6,8 @@ import type { CleanViewChecklist, CleanViewTask, CleanViewWait } from '../types'
 const PLUGIN = 'clean-view'
 const PLAN_TOOL = `mcp__${PLUGIN}__plan_steps`
 const PROGRESS_TOOL = `mcp__${PLUGIN}__report_progress`
-const ALWAYS_ALLOWED = new Set(['ToolSearch', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'AskUserQuestion'])
+/** Tools Claude may use on a request without a plan: no reminder after them. */
+const NO_PLAN_NEEDED = new Set(['ToolSearch', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'AskUserQuestion'])
 /** Tools after which Claude comes back on its own: a watcher, a wake-up, a scheduled check, a background workflow. */
 const WAIT_TOOLS = new Set(['Monitor', 'ScheduleWakeup', 'CronCreate', 'Workflow'])
 /** An alarm another service delivers later, so nothing shows as running here. */
@@ -62,6 +63,9 @@ const GUIDE = [
   '- If this session has TodoWrite or TaskCreate, you may use your to-do list as the plan instead.',
   '- When the person must answer or choose before you can go on, ask with AskUserQuestion, one question per point, not only in your reply text: with Clean View on, a question left in the text is easy to miss.',
 ].join('\n')
+
+/** What Claude reads after the first tool of a request that has no plan. */
+const REMINDER = `Clean View: this request has no plan yet. Call ${PLAN_TOOL} now with its steps, done ones included, then go on.`
 
 // ---------------------------------------------------------------- plain names
 
@@ -466,6 +470,7 @@ export function rowLabels(tasks: readonly CleanViewTask[]): string[] {
 
 let ticker: Timer | undefined
 let lastError = ''
+let remindedJob = -1
 
 function syncTicker($: EngineInterface, list: CleanViewChecklist): void {
   const shouldTick = list.phase === 'working' || list.phase === 'needs-you'
@@ -514,7 +519,7 @@ export function registerCleanView(on: On): void {
     await $.tool.register({
       name: 'plan_steps',
       description:
-        'Lay out every step of the job up front so the person can follow along: 2 to 8 short plain-English names in order, each under 40 characters and starting with a verb. The first step starts right away.',
+        'When a request needs tools, call this before any other tool; a reply that needs no tools needs no plan. Lays out every step of the job so the person can follow along: 2 to 8 short names in order, in the language of the person and in plain words, each under 40 characters and starting with a verb. The first step starts right away. Only the main conversation calls it, never a subagent or a fork.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -606,11 +611,6 @@ export function registerCleanView(on: On): void {
 
     const isOn = await read($, enabled)
     const before = await read($, checklist)
-    if (isOn && isLive(before) && !before.isPlanned && !ALWAYS_ALLOWED.has(tool)) {
-      return {
-        deny: `Clean View: call ${PLAN_TOOL} first to lay out the plan in plain steps (load it with ToolSearch if it is deferred), then try again.`,
-      }
-    }
 
     if (tool === 'AskUserQuestion') {
       await change($, l => needsYou(l, REASONS.question))
@@ -629,7 +629,7 @@ export function registerCleanView(on: On): void {
       return ran
     }
 
-    await change($, l => toolSucceeded(l.phase === 'needs-you' ? backToWork(l) : l))
+    const after = await change($, l => toolSucceeded(l.phase === 'needs-you' ? backToWork(l) : l))
     // ponytail: a background command does not arm the wait: without the engine's Stop, which skips installed mods where an organization manages Claude Code, one finished long ago looks still running
     if (WAIT_TOOLS.has(tool)) {
       await update($, waitSignals, w => ({ ...w, armed: true }))
@@ -644,6 +644,12 @@ export function registerCleanView(on: On): void {
       await change($, l => taskCreated(l, id, e.subject, now))
     } else if (e.tool === 'TaskUpdate') {
       await change($, l => taskUpdated(l, e.taskId, { subject: e.subject, status: e.status }))
+    }
+
+    // the tool has run: ask for the plan once per request, never refuse the call
+    if (isOn && isLive(after) && !after.isPlanned && !NO_PLAN_NEEDED.has(tool) && remindedJob !== after.jobId) {
+      remindedJob = after.jobId
+      return { ...ran, context: [...(ran.context ?? []), REMINDER] }
     }
 
     return ran
